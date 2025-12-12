@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>AmbedkarGPT - AI Knowledge System</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&amp;display=swap"
+        rel="stylesheet" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
+        rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "parchment-bg": "#F5EFE6",
+                        "parchment-light": "#FAF6F0",
+                        "ink-dark": "#4A3F35",
+                        "ink-medium": "#6D5F54",
+                        "gold-accent": "#C09553",
+                        "brown-border": "#D1C4B3",
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk", "sans-serif"]
+                    },
+                },
+            },
+        }
+    </script>
+    <style>
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Graph styles */
+        #graph-container {
+            background: #FAF6F0;
+            border-radius: 12px;
+            position: relative;
+        }
+
+        .dark #graph-container {
+            background: #1f2937;
+        }
+
+        .node {
+            cursor: pointer;
+            stroke: #fff;
+            stroke-width: 2px;
+        }
+
+        .node:hover {
+            stroke: #C09553;
+            stroke-width: 3px;
+        }
+
+        .link {
+            stroke: #999;
+            stroke-opacity: 0.3;
+            stroke-width: 1px;
+        }
+
+        .link.highlighted {
+            stroke: #C09553;
+            stroke-opacity: 0.8;
+            stroke-width: 2px;
+        }
+
+        .node-label {
+            font-size: 10px;
+            pointer-events: none;
+            fill: #4A3F35;
+        }
+
+        .dark .node-label {
+            fill: #e5e7eb;
+        }
+    </style>
+</head>
+
+<body
+    class="font-display bg-parchment-bg dark:bg-gray-900 text-ink-dark dark:text-gray-100 transition-colors duration-300">
+    <div class="flex flex-col h-screen">
+
+        <!-- HEADER -->
+        <header
+            class="flex items-center justify-between px-6 py-4 bg-parchment-light dark:bg-gray-800 border-b border-brown-border dark:border-gray-700 shadow-sm">
+            <div class="flex items-center gap-3">
+                <div class="size-8 text-gold-accent">
+                    <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"
+                        xmlns="http://www.w3.org/2000/svg">
+                        <path
+                            d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5"
+                            stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold">AmbedkarGPT</h1>
+                    <p class="text-xs text-ink-medium dark:text-gray-400">AI-Powered Knowledge System</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2 text-sm">
+                    <div class="size-2 rounded-full bg-green-500 animate-pulse"></div>
+                    <span class="text-ink-medium dark:text-gray-400" id="status-text">Online</span>
+                </div>
+
+                <button onclick="clearChat()"
+                    class="flex items-center gap-2 px-3 py-2 rounded-lg bg-gold-accent/10 hover:bg-gold-accent/20 transition-colors text-sm">
+                    <span class="material-symbols-outlined text-base">delete_sweep</span>
+                    <span>Clear Chat</span>
+                </button>
+
+                <button onclick="toggleDarkMode()"
+                    class="p-2 rounded-lg bg-gold-accent/10 hover:bg-gold-accent/20 transition-colors">
+                    <span class="material-symbols-outlined text-gold-accent dark:text-yellow-400"
+                        id="theme-icon">dark_mode</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN CONTENT -->
+        <div class="flex flex-1 overflow-hidden">
+
+            <!-- SIDEBAR -->
+            <aside
+                class="w-96 bg-parchment-light dark:bg-gray-800 border-r border-brown-border dark:border-gray-700 flex flex-col">
+
+                <!-- Tab Selector -->
+                <div class="p-4 border-b border-brown-border dark:border-gray-700">
+                    <div class="grid grid-cols-3 gap-2 text-sm">
+                        <button onclick="showTab('chat')" id="tab-chat"
+                            class="px-3 py-2 rounded-lg bg-gold-accent/20 text-ink-dark dark:text-gray-100 font-medium">
+                            💬 Chat
+                        </button>
+                        <button onclick="showTab('stats')" id="tab-stats"
+                            class="px-3 py-2 rounded-lg bg-transparent text-ink-medium dark:text-gray-400 hover:bg-gold-accent/10">
+                            📊 Stats
+                        </button>
+                        <button onclick="showTab('graph')" id="tab-graph"
+                            class="px-3 py-2 rounded-lg bg-transparent text-ink-medium dark:text-gray-400 hover:bg-gold-accent/10">
+                            🕸️ Graph
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Chat Tab Content -->
+                <div id="content-chat" class="flex-1 overflow-y-auto p-4 space-y-4">
+                    <div>
+                        <h3 class="text-sm font-bold mb-3 text-ink-dark dark:text-gray-200">Search Method</h3>
+                        <div class="space-y-2">
+                            <button onclick="setMethodAndClear('local')" id="btn-local"
+                                class="w-full px-3 py-2 rounded-lg text-left text-sm bg-transparent text-ink-medium dark:text-gray-400 hover:bg-gold-accent/10 border border-brown-border/50 dark:border-gray-600">
+                                🔍 Local Search
+                            </button>
+                            <button onclick="setMethodAndClear('global')" id="btn-global"
+                                class="w-full px-3 py-2 rounded-lg text-left text-sm bg-transparent text-ink-medium dark:text-gray-400 hover:bg-gold-accent/10 border border-brown-border/50 dark:border-gray-600">
+                                🌐 Global Search
+                            </button>
+                            <button onclick="setMethodAndClear('combined')" id="btn-combined"
+                                class="w-full px-3 py-2 rounded-lg text-left text-sm bg-gold-accent/20 text-ink-dark dark:text-gray-100 font-medium border border-gold-accent/50">
+                                ⚡ Combined Search
+                            </button>
+                        </div>
+                        <p class="text-xs text-ink-medium dark:text-gray-400 mt-2 italic">Switching method clears
+                            current chat</p>
+                    </div>
+
+                    <div class="border-t border-brown-border dark:border-gray-700 pt-4">
+                        <h3 class="text-sm font-bold mb-3 text-ink-dark dark:text-gray-200">Quick Questions</h3>
+                        <div class="space-y-2 text-sm">
+                            <button onclick="setQuickQuestion('What did Ambedkar say about the caste system?')"
+                                class="w-full text-left px-3 py-2 rounded-lg bg-gold-accent/10 hover:bg-gold-accent/20 text-ink-dark dark:text-gray-200 border border-gold-accent/30">
+                                Caste System Views
+                            </button>
+                            <button onclick="setQuickQuestion('What was the Poona Pact?')"
+                                class="w-full text-left px-3 py-2 rounded-lg bg-gold-accent/10 hover:bg-gold-accent/20 text-ink-dark dark:text-gray-200 border border-gold-accent/30">
+                                Poona Pact
+                            </button>
+                            <button onclick="setQuickQuestion('What were his views on democracy?')"
+                                class="w-full text-left px-3 py-2 rounded-lg bg-gold-accent/10 hover:bg-gold-accent/20 text-ink-dark dark:text-gray-200 border border-gold-accent/30">
+                                Democracy Views
+                            </button>
+                            <button onclick="setQuickQuestion('What was his role in the Constitution?')"
+                                class="w-full text-left px-3 py-2 rounded-lg bg-gold-accent/10 hover:bg-gold-accent/20 text-ink-dark dark:text-gray-200 border border-gold-accent/30">
+                                Constitution Role
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Chat History -->
+                    <div class="border-t border-brown-border dark:border-gray-700 pt-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-bold text-ink-dark dark:text-gray-200">Chat History</h3>
+                            <button onclick="clearHistory()"
+                                class="text-xs text-red-600 dark:text-red-400 hover:underline">Clear</button>
+                        </div>
+                        <div id="history-list" class="space-y-2 max-h-60 overflow-y-auto">
+                            <p class="text-xs text-ink-medium dark:text-gray-400 italic text-center py-4">No history yet
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stats Tab Content -->
+                <div id="content-stats" class="flex-1 overflow-y-auto p-4 space-y-4" style="display: none;">
+                    <div>
+                        <h3 class="text-sm font-bold mb-3 text-ink-dark dark:text-gray-200">Knowledge Base</h3>
+                        <div class="grid grid-cols-1 gap-3">
+                            <div class="p-3 rounded-lg bg-gold-accent/10 border border-gold-accent/30">
+                                <p class="text-2xl font-bold text-ink-dark dark:text-gray-100" id="chunks-count">321</p>
+                                <p class="text-xs text-ink-medium dark:text-gray-400">Chunks</p>
+                            </div>
+                            <div class="p-3 rounded-lg bg-gold-accent/10 border border-gold-accent/30">
+                                <p class="text-2xl font-bold text-ink-dark dark:text-gray-100" id="entities-count">923
+                                </p>
+                                <p class="text-xs text-ink-medium dark:text-gray-400">Entities</p>
+                            </div>
+                            <div class="p-3 rounded-lg bg-gold-accent/10 border border-gold-accent/30">
+                                <p class="text-2xl font-bold text-ink-dark dark:text-gray-100" id="communities-count">
+                                    864</p>
+                                <p class="text-xs text-ink-medium dark:text-gray-400">Communities</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-brown-border dark:border-gray-700 pt-4">
+                        <h3 class="text-sm font-bold mb-3 text-ink-dark dark:text-gray-200">System Status</h3>
+                        <div class="space-y-2 text-sm">
+                            <div
+                                class="flex justify-between items-center p-2 rounded bg-parchment-bg dark:bg-gray-700/50">
+                                <span class="text-ink-medium dark:text-gray-400">Cache</span>
+                                <span class="text-green-600 dark:text-green-400 font-medium">Active</span>
+                            </div>
+                            <div
+                                class="flex justify-between items-center p-2 rounded bg-parchment-bg dark:bg-gray-700/50">
+                                <span class="text-ink-medium dark:text-gray-400">Mistral LLM</span>
+                                <span class="text-green-600 dark:text-green-400 font-medium"
+                                    id="llm-status">Ready</span>
+                            </div>
+                            <div
+                                class="flex justify-between items-center p-2 rounded bg-parchment-bg dark:bg-gray-700/50">
+                                <span class="text-ink-medium dark:text-gray-400">API</span>
+                                <span class="text-green-600 dark:text-green-400 font-medium">Connected</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Graph Tab Content -->
+                <div id="content-graph" class="flex-1 overflow-y-auto p-4" style="display: none;">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-ink-dark dark:text-gray-200">Knowledge Graph</h3>
+                            <button onclick="loadGraph()"
+                                class="px-3 py-1 text-xs rounded bg-gold-accent text-white hover:bg-gold-accent/90">
+                                Load Graph
+                            </button>
+                        </div>
+
+                        <div id="graph-info" class="text-xs text-ink-medium dark:text-gray-400 space-y-1">
+                            <p>📍 <strong>Nodes:</strong> Entities from Ambedkar's works</p>
+                            <p>🔗 <strong>Links:</strong> Relationships between entities</p>
+                            <p>🎨 <strong>Colors:</strong> Communities (Leiden algorithm)</p>
+                            <p>🖱️ <strong>Drag:</strong> Move nodes around</p>
+                            <p>🔍 <strong>Zoom:</strong> Scroll to zoom in/out</p>
+                            <p>👆 <strong>Hover:</strong> Highlight connections</p>
+                        </div>
+
+                        <div id="graph-stats" class="text-xs space-y-1 p-2 rounded bg-parchment-bg dark:bg-gray-700/50">
+                            <p class="text-ink-dark dark:text-gray-200">Waiting for graph data...</p>
+                        </div>
+                    </div>
+                </div>
+
+            </aside>
+
+            <!-- CHAT/GRAPH AREA -->
+            <main class="flex-1 flex flex-col bg-parchment-bg dark:bg-gray-900">
+
+                <!-- Current Method Badge -->
+                <div
+                    class="px-6 py-2 bg-parchment-light dark:bg-gray-800 border-b border-brown-border dark:border-gray-700">
+                    <div class="flex items-center gap-2 text-sm">
+                        <span class="text-ink-medium dark:text-gray-400">Current Method:</span>
+                        <span id="current-method-badge"
+                            class="px-3 py-1 rounded-full bg-gold-accent/20 text-ink-dark dark:text-gray-100 font-medium text-xs">
+                            ⚡ Combined Search
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Chat Messages (shown when Chat/Stats tab active) -->
+                <div class="flex-1 overflow-y-auto p-6 space-y-6" id="chat-area">
+                    <!-- Welcome Message -->
+                    <div class="flex items-start gap-3">
+                        <span class="material-symbols-outlined text-3xl text-gold-accent mt-1">auto_awesome</span>
+                        <div class="flex flex-1 flex-col gap-2 items-start">
+                            <p class="text-ink-medium dark:text-gray-400 text-sm font-medium">AmbedkarGPT</p>
+                            <div
+                                class="max-w-2xl bg-parchment-light dark:bg-gray-800 border border-brown-border dark:border-gray-700 rounded-xl shadow-sm p-4">
+                                <p class="text-ink-dark dark:text-gray-200 text-base leading-relaxed">
+                                    Welcome! Ask me anything about Dr. B.R. Ambedkar's works and ideas. I use advanced
+                                    AI with knowledge graph retrieval to provide accurate answers.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Loading Indicator -->
+                    <div id="loading-indicator" style="display: none;" class="flex items-start gap-3">
+                        <span
+                            class="material-symbols-outlined text-3xl text-gold-accent mt-1 animate-pulse">auto_awesome</span>
+                        <div class="flex flex-col gap-2">
+                            <p class="text-ink-medium dark:text-gray-400 text-sm">Searching knowledge graph...</p>
+                            <div class="flex gap-1">
+                                <div class="w-2 h-2 bg-gold-accent rounded-full animate-bounce"
+                                    style="animation-delay: 0ms"></div>
+                                <div class="w-2 h-2 bg-gold-accent rounded-full animate-bounce"
+                                    style="animation-delay: 150ms"></div>
+                                <div class="w-2 h-2 bg-gold-accent rounded-full animate-bounce"
+                                    style="animation-delay: 300ms"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Graph Visualization (shown when Graph tab active) -->
+                <div id="graph-container" class="flex-1 overflow-hidden" style="display: none;">
+                    <svg id="graph-svg" width="100%" height="100%"></svg>
+                    <div id="graph-tooltip"
+                        style="position: absolute; display: none; background: rgba(0,0,0,0.8); color: white; padding: 8px 12px; border-radius: 6px; font-size: 12px; pointer-events: none; z-index: 1000;">
+                    </div>
+                </div>
+
+                <!-- Input Area -->
+                <div class="p-6 border-t border-brown-border dark:border-gray-700 bg-parchment-light dark:bg-gray-800">
+                    <div class="max-w-4xl mx-auto">
+                        <div class="relative">
+                            <input id="question-input"
+                                class="w-full h-14 pl-5 pr-14 rounded-2xl bg-parchment-bg dark:bg-gray-900 text-ink-dark dark:text-gray-100 placeholder:text-ink-medium dark:placeholder:text-gray-500 border-2 border-brown-border dark:border-gray-600 focus:border-gold-accent focus:ring-2 focus:ring-gold-accent/50 outline-none transition-all shadow-sm"
+                                placeholder="Ask about Dr. Ambedkar's works..." type="text"
+                                onkeypress="if(event.key === 'Enter') askQuestion()" />
+                            <button onclick="askQuestion()"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center justify-center size-10 rounded-xl bg-gold-accent text-white hover:bg-gold-accent/90 transition-colors shadow-md">
+                                <span class="material-symbols-outlined">send</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // CONFIGURATION
+        // ============================================
+        const API_URL = 'http://localhost:5000';
+        let currentMethod = 'combined';
+        let isDarkMode = false;
+        let chatHistory = JSON.parse(localStorage.getItem('ambedkarGPT_history') || '[]');
+        let graphData = null;
+        let currentTab = 'chat';
+
+        // ============================================
+        // DARK MODE
+        // ============================================
+        function toggleDarkMode() {
+            isDarkMode = !isDarkMode;
+            const html = document.documentElement;
+            const icon = document.getElementById('theme-icon');
+
+            if (isDarkMode) {
+                html.classList.add('dark');
+                icon.textContent = 'light_mode';
+            } else {
+                html.classList.remove('dark');
+                icon.textContent = 'dark_mode';
+            }
+        }
+
+        // ============================================
+        // TAB MANAGEMENT
+        // ============================================
+        function showTab(tab) {
+            currentTab = tab;
+            const tabs = ['chat', 'stats', 'graph'];
+            tabs.forEach(t => {
+                const btnEl = document.getElementById(`tab-${t}`);
+                const contentEl = document.getElementById(`content-${t}`);
+
+                if (t === tab) {
+                    btnEl.className = 'px-3 py-2 rounded-lg bg-gold-accent/20 text-ink-dark dark:text-gray-100 font-medium text-sm';
+                    contentEl.style.display = 'block';
+                } else {
+                    btnEl.className = 'px-3 py-2 rounded-lg bg-transparent text-ink-medium dark:text-gray-400 hover:bg-gold-accent/10 text-sm';
+                    contentEl.style.display = 'none';
+                }
+            });
+
+            // Show/hide main content areas
+            if (tab === 'graph') {
+                document.getElementById('chat-area').style.display = 'none';
+                document.getElementById('graph-container').style.display = 'block';
+            } else {
+                document.getElementById('chat-area').style.display = 'block';
+                document.getElementById('graph-container').style.display = 'none';
+            }
+        }
+
+        // ============================================
+        // GRAPH VISUALIZATION
+        // ============================================
+        async function loadGraph() {
+            try {
+                document.getElementById('graph-stats').innerHTML = '<p class="text-ink-dark dark:text-gray-200">Loading graph data...</p>';
+
+                const response = await fetch(`${API_URL}/api/graph`);
+                const data = await response.json();
+
+                if (data.success) {
+                    graphData = data;
+                    document.getElementById('graph-stats').innerHTML = `
+                <p class="text-ink-dark dark:text-gray-200 font-medium">Graph Loaded! 🎉</p>
+                <p class="text-ink-medium dark:text-gray-400">Nodes: ${data.nodes.length} | Links: ${data.links.length}</p>
+                ${data.note ? `<p class="text-xs text-gold-accent">${data.note}</p>` : ''}
+            `;
+                    renderGraph(data);
+                } else {
+                    document.getElementById('graph-stats').innerHTML = `<p class="text-red-600">Error: ${data.error}</p>`;
+                }
+            } catch (error) {
+                document.getElementById('graph-stats').innerHTML = `<p class="text-red-600">Failed to load graph: ${error.message}</p>`;
+            }
+        }
+
+        function renderGraph(data) {
+            // Clear existing graph
+            const svg = d3.select('#graph-svg');
+            svg.selectAll('*').remove();
+
+            const width = document.getElementById('graph-container').clientWidth;
+            const height = document.getElementById('graph-container').clientHeight;
+
+            svg.attr('width', width).attr('height', height);
+
+            // Create container group for zoom
+            const g = svg.append('g');
+
+            // Add zoom behavior
+            const zoom = d3.zoom()
+                .scaleExtent([0.1, 4])
+                .on('zoom', (event) => {
+                    g.attr('transform', event.transform);
+                });
+
+            svg.call(zoom);
+
+            // Color scale for communities
+            const colorScale = d3.scaleOrdinal(d3.schemeCategory10);
+
+            // Create force simulation
+            const simulation = d3.forceSimulation(data.nodes)
+                .force('link', d3.forceLink(data.links).id(d => d.id).distance(50))
+                .force('charge', d3.forceManyBody().strength(-200))
+                .force('center', d3.forceCenter(width / 2, height / 2))
+                .force('collision', d3.forceCollide().radius(20));
+
+            // Create links
+            const link = g.append('g')
+                .selectAll('line')
+                .data(data.links)
+                .enter()
+                .append('line')
+                .attr('class', 'link')
+                .attr('stroke-width', 1);
+
+            // Create nodes
+            const node = g.append('g')
+                .selectAll('circle')
+                .data(data.nodes)
+                .enter()
+                .append('circle')
+                .attr('class', 'node')
+                .attr('r', d => Math.max(5, Math.min(15, d.degree * 1.5)))
+                .attr('fill', d => colorScale(d.community))
+                .call(d3.drag()
+                    .on('start', dragstarted)
+                    .on('drag', dragged)
+                    .on('end', dragended))
+                .on('mouseover', function (event, d) {
+                    // Highlight connected links
+                    link.classed('highlighted', l => l.source.id === d.id || l.target.id === d.id);
+
+                    // Show tooltip
+                    const tooltip = document.getElementById('graph-tooltip');
+                    tooltip.style.display = 'block';
+                    tooltip.style.left = (event.pageX + 10) + 'px';
+                    tooltip.style.top = (event.pageY - 10) + 'px';
+                    tooltip.innerHTML = `
+                <strong>${d.name}</strong><br>
+                Type: ${d.type}<br>
+                Community: ${d.community}<br>
+                Connections: ${d.degree}
+            `;
+                })
+                .on('mouseout', function () {
+                    link.classed('highlighted', false);
+                    document.getElementById('graph-tooltip').style.display = 'none';
+                });
+
+            // Add labels for important nodes (degree > 5)
+            const label = g.append('g')
+                .selectAll('text')
+                .data(data.nodes.filter(d => d.degree > 5))
+                .enter()
+                .append('text')
+                .attr('class', 'node-label')
+                .attr('text-anchor', 'middle')
+                .attr('dy', 25)
+                .text(d => d.name.length > 15 ? d.name.substring(0, 15) + '...' : d.name);
+
+            // Update positions on tick
+            simulation.on('tick', () => {
+                link
+                    .attr('x1', d => d.source.x)
+                    .attr('y1', d => d.source.y)
+                    .attr('x2', d => d.target.x)
+                    .attr('y2', d => d.target.y);
+
+                node
+                    .attr('cx', d => d.x)
+                    .attr('cy', d => d.y);
+
+                label
+                    .attr('x', d => d.x)
+                    .attr('y', d => d.y);
+            });
+
+            // Drag functions
+            function dragstarted(event) {
+                if (!event.active) simulation.alphaTarget(0.3).restart();
+                event.subject.fx = event.subject.x;
+                event.subject.fy = event.subject.y;
+            }
+
+            function dragged(event) {
+                event.subject.fx = event.x;
+                event.subject.fy = event.y;
+            }
+
+            function dragended(event) {
+                if (!event.active) simulation.alphaTarget(0);
+                event.subject.fx = null;
+                event.subject.fy = null;
+            }
+        }
+
+        // ============================================
+        // CLEAR CHAT
+        // ============================================
+        function clearChat() {
+            const chatArea = document.getElementById('chat-area');
+            chatArea.innerHTML = `
+        <div class="flex items-start gap-3">
+            <span class="material-symbols-outlined text-3xl text-gold-accent mt-1">auto_awesome</span>
+            <div class="flex flex-1 flex-col gap-2 items-start">
+                <p class="text-ink-medium dark:text-gray-400 text-sm font-medium">AmbedkarGPT</p>
+                <div class="max-w-2xl bg-parchment-light dark:bg-gray-800 border border-brown-border dark:border-gray-700 rounded-xl shadow-sm p-4">
+                    <p class="text-ink-dark dark:text-gray-200 text-base leading-relaxed">
+                        Chat cleared! Ask me anything about Dr. B.R. Ambedkar's works.
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div id="loading-indicator" style="display: none;" class="flex items-start gap-3">
+            <span class="material-symbols-outlined text-3xl text-gold-accent mt-1 animate-pulse">auto_awesome</span>
+            <div class="flex flex-col gap-2">
+                <p class="text-ink-medium dark:text-gray-400 text-sm">Searching knowledge graph...</p>
+                <div class="flex gap-1">
+                    <div class="w-2 h-2 bg-gold-accent rounded-full animate-bounce" style="animation-delay: 0ms"></div>
+                    <div class="w-2 h-2 bg-gold-accent rounded-full animate-bounce" style="animation-delay: 150ms"></div>
+                    <div class="w-2 h-2 bg-gold-accent rounded-full animate-bounce" style="animation-delay: 300ms"></div>
+                </div>
+            </div>
+        </div>
+    `;
+        }
+
+        // ============================================
+        // METHOD SELECTOR WITH AUTO-CLEAR
+        // ============================================
+        function setMethodAndClear(method) {
+            if (method !== currentMethod) {
+                currentMethod = method;
+                updateMethodUI(method);
+                clearChat();
+
+                const badges = {
+                    'local': '🔍 Local Search',
+                    'global': '🌐 Global Search',
+                    'combined': '⚡ Combined Search'
+                };
+                document.getElementById('current-method-badge').textContent = badges[method];
+            }
+        }
+
+        function updateMethodUI(method) {
+            const baseClass = 'w-full px-3 py-2 rounded-lg text-left text-sm bg-transparent text-ink-medium dark:text-gray-400 hover:bg-gold-accent/10 border border-brown-border/50 dark:border-gray-600';
+            const activeClass = 'w-full px-3 py-2 rounded-lg text-left text-sm bg-gold-accent/20 text-ink-dark dark:text-gray-100 font-medium border border-gold-accent/50';
+
+            document.getElementById('btn-local').className = method === 'local' ? activeClass : baseClass;
+            document.getElementById('btn-global').className = method === 'global' ? activeClass : baseClass;
+            document.getElementById('btn-combined').className = method === 'combined' ? activeClass : baseClass;
+        }
+
+        // ============================================
+        // CHAT HISTORY
+        // ============================================
+        function saveToHistory(question, answer, method) {
+            const historyItem = {
+                id: Date.now(),
+                question: question,
+                answer: answer.substring(0, 100) + '...',
+                method: method,
+                timestamp: new Date().toLocaleString()
+            };
+
+            chatHistory.unshift(historyItem);
+            if (chatHistory.length > 10) chatHistory = chatHistory.slice(0, 10);
+            localStorage.setItem('ambedkarGPT_history', JSON.stringify(chatHistory));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const historyList = document.getElementById('history-list');
+
+            if (chatHistory.length === 0) {
+                historyList.innerHTML = '<p class="text-xs text-ink-medium dark:text-gray-400 italic text-center py-4">No history yet</p>';
+                return;
+            }
+
+            const methodIcons = {
+                'local': '🔍',
+                'global': '🌐',
+                'combined': '⚡'
+            };
+
+            historyList.innerHTML = chatHistory.map(item => `
+        <div class="p-2 rounded-lg bg-parchment-bg dark:bg-gray-700/50 border border-brown-border dark:border-gray-600 text-xs">
+            <div class="flex items-center gap-1 mb-1">
+                <span>${methodIcons[item.method]}</span>
+                <span class="font-medium text-ink-dark dark:text-gray-200">${escapeHtml(item.question.substring(0, 50))}${item.question.length > 50 ? '...' : ''}</span>
+            </div>
+            <p class="text-ink-medium dark:text-gray-400 text-xs">${item.timestamp}</p>
+        </div>
+    `).join('');
+        }
+
+        function clearHistory() {
+            if (confirm('Clear all chat history?')) {
+                chatHistory = [];
+                localStorage.removeItem('ambedkarGPT_history');
+                renderHistory();
+            }
+        }
+
+        // ============================================
+        // INITIALIZE
+        // ============================================
+        document.addEventListener('DOMContentLoaded', () => {
+            checkAPIHealth();
+            renderHistory();
+        });
+
+        // ============================================
+        // API HEALTH CHECK
+        // ============================================
+        async function checkAPIHealth() {
+            try {
+                const response = await fetch(`${API_URL}/api/health`);
+                const data = await response.json();
+
+                if (data.status === 'ok') {
+                    document.getElementById('status-text').textContent = 'Online';
+                    document.getElementById('chunks-count').textContent = data.stats.chunks;
+                    document.getElementById('entities-count').textContent = data.stats.entities;
+                    document.getElementById('communities-count').textContent = data.stats.communities;
+                    document.getElementById('llm-status').textContent = data.ollama_available ? 'Ready' : 'Offline';
+                }
+            } catch (error) {
+                console.error('API health check failed:', error);
+                document.getElementById('status-text').textContent = 'Offline';
+            }
+        }
+
+        // ============================================
+        // QUICK QUESTIONS
+        // ============================================
+        function setQuickQuestion(question) {
+            document.getElementById('question-input').value = question;
+            askQuestion();
+        }
+
+        // ============================================
+        // ASK QUESTION
+        // ============================================
+        async function askQuestion() {
+            const input = document.getElementById('question-input');
+            const question = input.value.trim();
+
+            if (!question) {
+                alert('Please enter a question');
+                return;
+            }
+
+            addUserMessage(question);
+            input.value = '';
+            showLoading(true);
+
+            try {
+                const response = await fetch(`${API_URL}/api/ask`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question, method: currentMethod })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    addAIMessage(data.answer, data.metadata);
+                    saveToHistory(question, data.answer, currentMethod);
+                } else {
+                    addErrorMessage(data.error);
+                }
+            } catch (error) {
+                console.error('API Error:', error);
+                addErrorMessage('Failed to connect to API. Please ensure Flask server is running at http://localhost:5000');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // ============================================
+        // UI FUNCTIONS
+        // ============================================
+        function showLoading(show) {
+            document.getElementById('loading-indicator').style.display = show ? 'flex' : 'none';
+            if (show) {
+                document.getElementById('chat-area').scrollTop = document.getElementById('chat-area').scrollHeight;
+            }
+        }
+
+        function addUserMessage(question) {
+            const chatArea = document.getElementById('chat-area');
+            const html = `
+        <div class="flex items-start gap-3 justify-end">
+            <div class="max-w-2xl bg-gold-accent/10 border border-gold-accent/30 dark:border-gold-accent/50 rounded-xl shadow-sm px-4 py-3">
+                <p class="text-ink-dark dark:text-gray-200 text-base">${escapeHtml(question)}</p>
+            </div>
+            <span class="material-symbols-outlined text-3xl text-ink-medium dark:text-gray-400 mt-1">account_circle</span>
+        </div>
+    `;
+            chatArea.insertAdjacentHTML('beforeend', html);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        function addAIMessage(answer, metadata) {
+            const chatArea = document.getElementById('chat-area');
+            const confidence = metadata.entities && metadata.entities.length > 0 ?
+                Math.min(95, 70 + (metadata.entities.length * 5)) : 75;
+
+            const html = `
+        <div class="flex items-start gap-3">
+            <span class="material-symbols-outlined text-3xl text-gold-accent mt-1">auto_awesome</span>
+            <div class="flex flex-1 flex-col gap-2 items-start">
+                <p class="text-ink-medium dark:text-gray-400 text-sm font-medium">AmbedkarGPT</p>
+                <div class="max-w-2xl bg-parchment-light dark:bg-gray-800 border border-brown-border dark:border-gray-700 rounded-xl shadow-sm">
+                    <div class="p-4">
+                        <p class="text-ink-dark dark:text-gray-200 text-base leading-relaxed">${escapeHtml(answer)}</p>
+                        ${metadata.entities && metadata.entities.length > 0 ?
+                    `<p class="text-ink-medium dark:text-gray-400 text-xs mt-3">
+                                Key entities: ${metadata.entities.slice(0, 3).map(e => e.name || e).join(', ')}
+                            </p>` : ''}
+                    </div>
+                    <div class="px-4 pb-3">
+                        <p class="text-xs text-ink-medium dark:text-gray-400 mb-1">Confidence: ${confidence}%</p>
+                        <div class="w-full bg-brown-border dark:bg-gray-700 rounded-full h-2">
+                            <div class="bg-gold-accent h-2 rounded-full transition-all duration-500" style="width: ${confidence}%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+            chatArea.insertAdjacentHTML('beforeend', html);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        function addErrorMessage(error) {
+            const chatArea = document.getElementById('chat-area');
+            const html = `
+        <div class="flex items-start gap-3">
+            <span class="material-symbols-outlined text-3xl text-red-500 mt-1">error</span>
+            <div class="max-w-2xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-4">
+                <p class="text-red-800 dark:text-red-300 text-sm">${escapeHtml(error)}</p>
+            </div>
+        </div>
+    `;
+            chatArea.insertAdjacentHTML('beforeend', html);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+    </script>
+
+</body>
+
+</html>

@@ -1,0 +1,10 @@
+sentence-transformers
+spacy
+pypdf
+networkx
+python-louvain
+numpy
+scikit-learn
+pyyaml
+flask==3.0.0
+flask-cors==4.0.0

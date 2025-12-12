@@ -1,0 +1,62 @@
+# AmbedkarGPT Configuration
+# Based on SemRAG Paper Implementation
+
+# ==========================================
+# Model Configuration
+# ==========================================
+models:
+  embedding_model: "all-MiniLM-L6-v2"
+  llm_model: "mistral:latest"
+  llm_temperature: 0.1
+  llm_timeout: 300 # seconds
+  spacy_model: "en_core_web_sm"
+
+# ==========================================
+# Semantic Chunking Parameters (Algorithm 1)
+# ==========================================
+chunking:
+  max_chunk_size: 1024 # Maximum tokens per chunk
+  min_chunk_size: 128 # Minimum tokens per sub-chunk
+  similarity_threshold: 0.5 # Cosine similarity threshold for grouping
+  buffer_size: 1 # Sentences for buffer merging
+  overlap_size: 50 # Token overlap between chunks
+
+# ==========================================
+# Knowledge Graph Construction
+# ==========================================
+graph:
+  min_entity_frequency: 2 # Minimum entity mentions to include
+  community_algorithm: "leiden" # leiden or louvain
+  resolution: 1.0 # Community detection resolution
+
+# ==========================================
+# Retrieval Thresholds (Equations 4 & 5)
+# ==========================================
+retrieval:
+  tau_e: 0.3 # Entity similarity threshold (Equation 4)
+  tau_d: 0.3 # Chunk-entity similarity threshold (Equation 4)
+  tau_c: 0.3 # Community similarity threshold (Equation 5)
+
+  # Top-K parameters
+  top_k_entities: 5
+  top_k_chunks: 5
+  top_k_communities: 3
+
+# ==========================================
+# API Configuration
+# ==========================================
+api:
+  host: "127.0.0.1"
+  port: 5000
+  debug: false
+  ollama_url: "http://localhost:11434"
+
+# ==========================================
+# Data Paths
+# ==========================================
+paths:
+  data_dir: "./data"
+  chunks_file: "./data/processed/chunks.json"
+  entities_file: "./data/processed/entities.json"
+  graph_file: "./data/processed/knowledge_graph.pkl"
+  cache_dir: "./data/cache"
